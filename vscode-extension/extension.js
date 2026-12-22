@@ -1,8 +1,5 @@
 const vscode = require("vscode");
 const childProcess = require("child_process");
-const fs = require("fs/promises");
-const os = require("os");
-const path = require("path");
 
 function activate(context) {
   const disposable = vscode.commands.registerCommand("codepack-lz.packWorkspace", async () => {
@@ -22,10 +19,7 @@ function activate(context) {
     const countTokens = config.get("codepackLz.countTokens", "est");
     const redact = config.get("codepackLz.redact", false);
     const workspacePath = folder.uri.fsPath;
-    const ext = format === "codepack" ? "codepack.txt" : format;
-    const outputPath = path.join(os.tmpdir(), `codepack-${Date.now()}.${ext}`);
-
-    const args = ["pack", workspacePath, "--format", format, "-o", outputPath, "--max-file-size", String(maxFileSize)];
+    const args = ["pack", workspacePath, "--format", format, "-o", "-", "--max-file-size", String(maxFileSize)];
     if (format === "codepack") {
       args.push("--codec", String(codec));
     }
@@ -41,8 +35,7 @@ function activate(context) {
     }
 
     try {
-      await execFile(binaryPath, args, workspacePath);
-      const output = await fs.readFile(outputPath, "utf8");
+      const output = await execFile(binaryPath, args, workspacePath);
       await vscode.env.clipboard.writeText(output);
       vscode.window.showInformationMessage(
         `CodePack-LZ copied ${formatBytes(Buffer.byteLength(output, "utf8"))} (${format}) to clipboard.`
@@ -56,8 +49,6 @@ function activate(context) {
       } else {
         vscode.window.showErrorMessage(`CodePack-LZ failed: ${message}`);
       }
-    } finally {
-      await fs.rm(outputPath, { force: true }).catch(() => {});
     }
   });
 
@@ -72,7 +63,7 @@ function execFile(command, args, cwd) {
       {
         cwd,
         windowsHide: true,
-        maxBuffer: 1024 * 1024 * 256,
+        maxBuffer: Infinity,
       },
       (error, stdout, stderr) => {
         if (error) {
